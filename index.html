@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>組織設計シミュレーター 2ターン版</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: #f5f6f8;
+      color: #222;
+      line-height: 1.7;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+      margin-bottom: 20px;
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+      line-height: 1.4;
+    }
+
+    .sub {
+      color: #666;
+      margin-top: -8px;
+    }
+
+    .small {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .options {
+      display: grid;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .option {
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: 0.2s;
+      background: #fff;
+    }
+
+    .option:hover {
+      border-color: #999;
+      transform: translateY(-1px);
+    }
+
+    .option.selected {
+      border-color: #222;
+      background: #f1f4ff;
+    }
+
+    .label {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 6px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      background: #222;
+      color: white;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: 0.2s;
+      margin-right: 10px;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    button:disabled {
+      background: #aaa;
+      cursor: not-allowed;
+    }
+
+    .tag {
+      display: inline-block;
+      background: #eef1f4;
+      color: #333;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 13px;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+
+    .divider {
+      height: 1px;
+      background: #ececec;
+      margin: 20px 0;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .stat {
+      background: #f8f8f8;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .stat-name {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 6px;
+    }
+
+    .positive { color: #0a7a35; }
+    .negative { color: #b42318; }
+
+    .turn-card {
+      border: 1px solid #ececec;
+      border-radius: 14px;
+      padding: 18px;
+      margin-top: 16px;
+      background: #fcfcfd;
+    }
+
+    .meter-wrap {
+      margin-top: 6px;
+      background: #eceff3;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter {
+      height: 100%;
+      background: #222;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    ul {
+      padding-left: 20px;
+    }
+
+    .summary-box {
+      background: #f8fafc;
+      border: 1px solid #e6ebf0;
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+
+    .footer-note {
+      font-size: 14px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- start -->
+    <section id="screen-start" class="card">
+      <h1>組織設計シミュレーター</h1>
+      <p class="sub">2ターン版 / 構造が、次の月を変えていく。</p>
+
+      <p>
+        あなたは5人の小さな会社の設計者です。<br />
+        選べるのは <strong>評価制度</strong> と <strong>情報構造</strong>。<br />
+        その結果、組織の空気と数字が2ヶ月にわたって変化します。
+      </p>
+
+      <div>
+        <span class="tag">5人の小会社</span>
+        <span class="tag">2ヶ月シミュレーション</span>
+        <span class="tag">累積ステータス</span>
+        <span class="tag">イベントあり</span>
+      </div>
+
+      <button id="start-button">はじめる</button>
+    </section>
+
+    <!-- select -->
+    <section id="screen-select" class="hidden">
+      <div class="card">
+        <h2>1. 評価制度を選んでください</h2>
+        <p class="small">組織が何を重視するかを決めます。</p>
+
+        <div class="options" id="evaluation-options">
+          <div class="option" data-value="short">
+            <div class="label">短期成果主義</div>
+            数字・即効性・今月の成果を重視する
+          </div>
+          <div class="option" data-value="long">
+            <div class="label">長期信頼ベース</div>
+            関係性・再現性・長期的な土台を重視する
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. 情報構造を選んでください</h2>
+        <p class="small">情報がどのように共有されるかを決めます。</p>
+
+        <div class="options" id="info-options">
+          <div class="option" data-value="transparent">
+            <div class="label">透明</div>
+            目的・方針・状況が広く共有されている
+          </div>
+          <div class="option" data-value="hidden">
+            <div class="label">非対称</div>
+            上層だけが詳細を知り、現場は一部しか見えない
+          </div>
+        </div>
+
+        <button id="simulate-button" disabled>2ヶ月進める</button>
+        <button id="back-button">タイトルへ戻る</button>
+      </div>
+    </section>
+
+    <!-- result -->
+    <section id="screen-result" class="hidden">
+      <div class="card">
+        <h2 id="result-title"></h2>
+        <p id="result-label" class="sub"></p>
+
+        <div>
+          <span id="tag-evaluation" class="tag"></span>
+          <span id="tag-info" class="tag"></span>
+        </div>
+
+        <div class="divider"></div>
+
+        <h3>最終ステータス</h3>
+        <div class="stats" id="final-stats"></div>
+
+        <div class="summary-box">
+          <h3>最終評価</h3>
+          <p id="ending-text"></p>
+        </div>
+
+        <div class="turn-card">
+          <h3>1ヶ月目</h3>
+          <ul id="turn1-logs"></ul>
+          <div class="divider"></div>
+          <h4>構造分析</h4>
+          <ul id="turn1-analysis"></ul>
+        </div>
+
+        <div class="turn-card">
+          <h3>2ヶ月目</h3>
+          <p id="event-name" class="small"></p>
+          <ul id="turn2-logs"></ul>
+          <div class="divider"></div>
+          <h4>構造分析</h4>
+          <ul id="turn2-analysis"></ul>
+        </div>
+
+        <button id="retry-button">もう一度試す</button>
+      </div>
+
+      <div class="card">
+        <p class="footer-note">
+          この試作版では、<strong>1ヶ月目の構造的な歪みや強みが、2ヶ月目のイベント耐性にどう効くか</strong>を簡易的に表現しています。
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const turn1Data = {
+      short_hidden: {
+        title: "短期成果主義 × 非対称",
+        label: "伸びるが腐る",
+        logs: [
+          "営業：「今月の数字を作るため、少し無理のある案件も受けました」",
+          "エンジニア：「聞いていない仕様変更が増えて、修正対応ばかりです」",
+          "デザイナー：「方向性が直前で変わるので、提案する意味が薄いです」",
+          "マネージャー：「現場に詳細を伝えると混乱するので、一部だけ共有しています」",
+          "社長メモ：「売上は伸びた。だが現場の空気が重い」"
+        ],
+        stats: { 売上: 20, 信頼: -18, 疲弊: 22, 離職リスク: 15 },
+        analysis: [
+          "短期成果が最優先のため、無理な受注や場当たり対応が増えた",
+          "情報が上層に偏っているため、現場は受け身になり手戻りが発生した",
+          "数字は伸びるが、組織の内部コストが蓄積していく"
+        ],
+        event: "仕様変更クライシス"
+      },
+      short_transparent: {
+        title: "短期成果主義 × 透明",
+        label: "健全に消耗する",
+        logs: [
+          "営業：「目標が明確なので動きやすいです。ただ、ずっと急いでいます」",
+          "エンジニア：「何を優先するべきかはわかるけど、短期案件が多すぎます」",
+          "デザイナー：「判断材料は見えるので納得感はあります。でも余白がありません」",
+          "マネージャー：「全員が状況を理解しているぶん、緊張感が常に高いです」",
+          "社長メモ：「組織は前に進んでいる。ただ、長く持つかは不安」"
+        ],
+        stats: { 売上: 16, 信頼: 4, 疲弊: 17, 離職リスク: 8 },
+        analysis: [
+          "情報透明性により納得感はあるため、不満は爆発しにくい",
+          "ただし短期成果中心なので、全員が常時スプリント状態になる",
+          "崩壊はしにくいが、創造性と持続性が削られやすい"
+        ],
+        event: "大型案件の同時進行"
+      },
+      long_hidden: {
+        title: "長期信頼ベース × 非対称",
+        label: "優しい停滞",
+        logs: [
+          "営業：「急かされないのは助かりますが、何を狙うべきか少し曖昧です」",
+          "エンジニア：「大きな不満はないです。ただ、判断が上で止まりがちです」",
+          "デザイナー：「挑戦案を出しても、結論が降りてくるまで時間がかかります」",
+          "マネージャー：「信頼重視なので強く押しませんが、進みは遅いです」",
+          "社長メモ：「空気は悪くない。しかし成長実感も弱い」"
+        ],
+        stats: { 売上: 4, 信頼: 10, 疲弊: -3, 離職リスク: -2 },
+        analysis: [
+          "信頼を重視しているため人間関係は悪化しにくい",
+          "しかし情報が偏っているので、現場は自律的に動きにくい",
+          "安定はするが、停滞と依存が静かに進行する"
+        ],
+        event: "新規競合の出現"
+      },
+      long_transparent: {
+        title: "長期信頼ベース × 透明",
+        label: "遅いが積み上がる",
+        logs: [
+          "営業：「短期で大きな数字は出ないですが、顧客との関係は安定しています」",
+          "エンジニア：「目的が共有されているので、自分で判断しやすいです」",
+          "デザイナー：「提案が通るかどうかより、議論できること自体に価値があります」",
+          "マネージャー：「急成長ではないですが、再現性のある進み方です」",
+          "社長メモ：「爆発力はない。ただ、積み上がる感触がある」"
+        ],
+        stats: { 売上: 8, 信頼: 18, 疲弊: -8, 離職リスク: -10 },
+        analysis: [
+          "信頼と透明性の組み合わせにより、自律性が高まりやすい",
+          "短期成果では見劣りするが、中長期では強い土台になりやすい",
+          "理想構造に見えるが、遅さに耐えられないと途中で壊される可能性もある"
+        ],
+        event: "提案機会の到来"
+      }
+    };
+
+    const turn2Data = {
+      short_hidden: {
+        logs: [
+          "クライアントから大幅な仕様変更が入り、現場は混乱した",
+          "営業：「もう受けてしまったので、やるしかありません」",
+          "エンジニア：「また話が変わりました。正直、限界です」",
+          "デザイナー：「なぜ変わったのか最後まで共有されませんでした」",
+          "マネージャー：「一人、退職を考えているメンバーがいます」"
+        ],
+        stats: { 売上: 6, 信頼: -20, 疲弊: 24, 離職リスク: 20 },
+        analysis: [
+          "1ヶ月目に蓄積した無理と情報不足が、イベント時に一気に噴出した",
+          "短期成果の成功体験が、危険な意思決定を止めにくくした",
+          "構造的には最もイベント耐性が低い"
+        ]
+      },
+      short_transparent: {
+        logs: [
+          "大型案件が同時進行し、全員が高負荷状態に入った",
+          "営業：「状況は全員わかっているので、協力は得やすいです」",
+          "エンジニア：「回るけど、ずっとこの速度は無理です」",
+          "デザイナー：「炎上ではない。でも回復の余白がありません」",
+          "マネージャー：「崩れてはいないが、疲労が明確に見えます」"
+        ],
+        stats: { 売上: 10, 信頼: 2, 疲弊: 18, 離職リスク: 10 },
+        analysis: [
+          "透明性があるため連携は成立するが、疲弊そのものは解消されない",
+          "短期成果中心のため、イベントが来るとさらに高回転化しやすい",
+          "壊れにくいが、すり減りやすい"
+        ]
+      },
+      long_hidden: {
+        logs: [
+          "新規競合が出現したが、社内の意思決定は慎重すぎて遅れた",
+          "営業：「対応方針が決まるまで待ちになっています」",
+          "エンジニア：「改善案はありますが、上で止まっています」",
+          "デザイナー：「競合の動きに対して、こちらの反応が鈍いです」",
+          "マネージャー：「空気は穏やかでも、危機感は薄いです」"
+        ],
+        stats: { 売上: -4, 信頼: 4, 疲弊: 1, 離職リスク: 1 },
+        analysis: [
+          "信頼はあるが、情報と判断が閉じているため反応速度が出ない",
+          "危機時には『穏やかさ』が『鈍さ』に変わる",
+          "破綻はしにくいが、競争環境に弱い"
+        ]
+      },
+      long_transparent: {
+        logs: [
+          "大手クライアントへの提案機会が訪れ、組織として案を練ることになった",
+          "営業：「現場の知見があるので、提案に厚みが出ます」",
+          "エンジニア：「要件の意図が見えるので、技術提案がしやすいです」",
+          "デザイナー：「議論の質が高く、提案の方向が噛み合っています」",
+          "マネージャー：「スピードは最速ではないが、再現性のある対応でした」"
+        ],
+        stats: { 売上: 12, 信頼: 10, 疲弊: -2, 離職リスク: -4 },
+        analysis: [
+          "共有された目的と信頼関係が、イベントを成長機会に変えた",
+          "短期爆発力ではなく、組織知として積み上がる",
+          "時間を味方につける構造になっている"
+        ]
+      }
+    };
+
+    const state = {
+      evaluation: null,
+      info: null
+    };
+
+    const screenStart = document.getElementById("screen-start");
+    const screenSelect = document.getElementById("screen-select");
+    const screenResult = document.getElementById("screen-result");
+
+    const startButton = document.getElementById("start-button");
+    const backButton = document.getElementById("back-button");
+    const simulateButton = document.getElementById("simulate-button");
+    const retryButton = document.getElementById("retry-button");
+
+    const evaluationOptions = document.querySelectorAll("#evaluation-options .option");
+    const infoOptions = document.querySelectorAll("#info-options .option");
+
+    function showScreen(name) {
+      screenStart.classList.add("hidden");
+      screenSelect.classList.add("hidden");
+      screenResult.classList.add("hidden");
+
+      if (name === "start") screenStart.classList.remove("hidden");
+      if (name === "select") screenSelect.classList.remove("hidden");
+      if (name === "result") screenResult.classList.remove("hidden");
+    }
+
+    function resetSelections() {
+      state.evaluation = null;
+      state.info = null;
+      evaluationOptions.forEach(el => el.classList.remove("selected"));
+      infoOptions.forEach(el => el.classList.remove("selected"));
+      updateSimulateButton();
+    }
+
+    function updateSimulateButton() {
+      simulateButton.disabled = !(state.evaluation && state.info);
+    }
+
+    function selectOption(options, key, value) {
+      options.forEach(option => {
+        option.classList.toggle("selected", option.dataset.value === value);
+      });
+      state[key] = value;
+      updateSimulateButton();
+    }
+
+    evaluationOptions.forEach(option => {
+      option.addEventListener("click", () => {
+        selectOption(evaluationOptions, "evaluation", option.dataset.value);
+      });
+    });
+
+    infoOptions.forEach(option => {
+      option.addEventListener("click", () => {
+        selectOption(infoOptions, "info", option.dataset.value);
+      });
+    });
+
+    function formatChoiceLabel(type, value) {
+      const labels = {
+        evaluation: {
+          short: "評価制度：短期成果主義",
+          long: "評価制度：長期信頼ベース"
+        },
+        info: {
+          transparent: "情報構造：透明",
+          hidden: "情報構造：非対称"
+        }
+      };
+      return labels[type][value];
+    }
+
+    function renderList(id, items) {
+      const ul = document.getElementById(id);
+      ul.innerHTML = "";
+      items.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function computeFinalStats(stats1, stats2) {
+      const totals = {};
+      const keys = ["売上", "信頼", "疲弊", "離職リスク"];
+      keys.forEach(key => {
+        totals[key] = (stats1[key] || 0) + (stats2[key] || 0);
+      });
+      return totals;
+    }
+
+    function renderFinalStats(stats) {
+      const container = document.getElementById("final-stats");
+      container.innerHTML = "";
+
+      Object.entries(stats).forEach(([name, value]) => {
+        const item = document.createElement("div");
+        item.className = "stat";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "stat-name";
+        nameEl.textContent = name;
+
+        const valueEl = document.createElement("div");
+        valueEl.className = "stat-value";
+        valueEl.textContent = `${value > 0 ? "+" : ""}${value}`;
+        if (value > 0) valueEl.classList.add("positive");
+        if (value < 0) valueEl.classList.add("negative");
+
+        const meterWrap = document.createElement("div");
+        meterWrap.className = "meter-wrap";
+
+        const meter = document.createElement("div");
+        meter.className = "meter";
+
+        let normalized;
+        if (name === "疲弊" || name === "離職リスク") {
+          normalized = clamp(50 - value, 0, 100);
+        } else {
+          normalized = clamp(50 + value, 0, 100);
+        }
+
+        meter.style.width = normalized + "%";
+
+        meterWrap.appendChild(meter);
+        item.appendChild(nameEl);
+        item.appendChild(valueEl);
+        item.appendChild(meterWrap);
+        container.appendChild(item);
+      });
+    }
+
+    function getEndingText(stats) {
+      const sales = stats["売上"];
+      const trust = stats["信頼"];
+      const fatigue = stats["疲弊"];
+      const turnover = stats["離職リスク"];
+
+      if (sales >= 20 && (fatigue >= 30 || turnover >= 20)) {
+        return "数字は出ています。しかしその成功は、組織の内部をかなり削っています。短期的には強く見えるものの、このままでは次のイベントで大きく崩れる可能性が高い状態です。";
+      }
+
+      if (trust >= 20 && fatigue <= 0 && turnover <= 0) {
+        return "即効性は控えめでも、かなり良い土台ができています。イベントが来たときに個人技ではなく構造で耐えられる、再現性のある組織に近づいています。";
+      }
+
+      if (trust >= 10 && sales <= 5) {
+        return "空気は悪くありませんが、競争や変化への反応が弱くなっています。優しさはあるが、構造として前進の回路が細い状態です。";
+      }
+
+      return "大崩れはしていませんが、どこかに偏りがあります。短期成果・信頼・透明性・疲弊のバランスを見直すと、次の改善余地が見えてきます。";
+    }
+
+    function simulate() {
+      const key = `${state.evaluation}_${state.info}`;
+      const t1 = turn1Data[key];
+      const t2 = turn2Data[key];
+      const finalStats = computeFinalStats(t1.stats, t2.stats);
+
+      document.getElementById("result-title").textContent = t1.title;
+      document.getElementById("result-label").textContent = `構造ラベル：${t1.label}`;
+      document.getElementById("tag-evaluation").textContent = formatChoiceLabel("evaluation", state.evaluation);
+      document.getElementById("tag-info").textContent = formatChoiceLabel("info", state.info);
+      document.getElementById("event-name").textContent = `発生イベント：${t1.event}`;
+      document.getElementById("ending-text").textContent = getEndingText(finalStats);
+
+      renderFinalStats(finalStats);
+      renderList("turn1-logs", t1.logs);
+      renderList("turn1-analysis", t1.analysis);
+      renderList("turn2-logs", t2.logs);
+      renderList("turn2-analysis", t2.analysis);
+
+      showScreen("result");
+    }
+
+    startButton.addEventListener("click", () => showScreen("select"));
+
+    backButton.addEventListener("click", () => {
+      resetSelections();
+      showScreen("start");
+    });
+
+    simulateButton.addEventListener("click", simulate);
+
+    retryButton.addEventListener("click", () => {
+      resetSelections();
+      showScreen("select");
+    });
+
+    showScreen("start");
+  </script>
+</body>
+</html>
